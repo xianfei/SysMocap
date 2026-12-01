@@ -38,6 +38,7 @@
     "electron-liquid-glass": "^1.1.1"
   },
   "devDependencies": {
+    "@electron/osx-sign": "2.4.0",
     "@electron/packager": "^20.0.1",
     "@material/material-color-utilities": "^0.2.7",
     "@mediapipe/camera_utils": "^0.3.1675466862",

@@ -127,13 +127,7 @@ https://user-images.githubusercontent.com/8101613/167257906-596919a5-4c0e-4795-8
 
 - `SysMocap-macOS-arm64-<版本号>.dmg`: 适用于使用M系列芯片（Apple Silicon）的苹果电脑
 
-**针对macOS用户的额外说明:**
-
-- You need set Gatekeeper to Anywhere in System Settings (在终端中执行 `sudo spctl --master-disable`)
-    <img width="478" alt="image" src="https://github.com/xianfei/SysMocap/assets/8101613/7b747e44-789c-4a61-83d7-c8e784a14856">
-
-- 如果你遇到 `“SysMocap” is damaged and can’t be opened. You should move it to the Trash.`（大概中文是 被损坏 您应该移动到废纸篓），
-  请在终端中执行 `sudo xattr -r -d com.apple.quarantine /Applications/SysMocap.app` 
+对于使用 Developer ID 签名的新版安装包，macOS 会验证开发者 **Xianfei Wang** 及 Apple 公证票据。选择适合你 Mac 的 DMG，将 SysMocap 拖到「应用程序」，再从访达打开即可。此前发布的 DMG 保留其原有签名状态。
 
 ### 如何使用源代码运行 (需要最新版 Node.js):
 

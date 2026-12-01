@@ -124,14 +124,7 @@ https://user-images.githubusercontent.com/8101613/167257906-596919a5-4c0e-4795-8
 
 - `SysMocap-macOS-arm64-<version>.dmg`: Suitable for Apple computers with M series chips (Apple Silicon).
 
-**Note for user on macOS:**
-
-- You need set Gatekeeper to Anywhere in System Settings (using `sudo spctl --master-disable`)
-    <img width="478" alt="image" src="https://github.com/xianfei/SysMocap/assets/8101613/7b747e44-789c-4a61-83d7-c8e784a14856">
-
-- If you got `“SysMocap” is damaged and can’t be opened. You should move it to the Trash.`
-  Please run `sudo xattr -r -d com.apple.quarantine /Applications/SysMocap.app` in your terminal
-
+For releases built with Developer ID signing, macOS verifies **Xianfei Wang** as the developer and checks Apple’s notarization ticket. Open the DMG for your Mac, drag SysMocap to Applications, and open it in Finder. Previously published DMGs keep their original signatures.
 
 ### How to run from source code (need lastest Node.js):
 
