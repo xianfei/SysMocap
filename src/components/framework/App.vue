@@ -35,9 +35,7 @@ import {
     platform,
     darkMode,
     saveSettings,
-    addUserModels,
-    removeUserModels,
-    setUserModels,
+    changeUserModel,
     languages,
 } from "./store.js";
 import {
@@ -115,7 +113,7 @@ var mixamorig = {
     }
 };
 
-function domBoom(target, onfinish) {
+function domBoom(target) {
     target.style.animation = "shake 800ms ease-in-out";
     var targetBoundingClientRectX = target.getBoundingClientRect().x;
     var targetBoundingClientRectY = target.getBoundingClientRect().y;
@@ -129,7 +127,6 @@ function domBoom(target, onfinish) {
     mydiv.style.left = "0px";
     mydiv.style.zIndex = "9999";
 
-    var targetBak = target;
     target = target.cloneNode(true);
 
     target.style.margin = "0";
@@ -147,7 +144,6 @@ function domBoom(target, onfinish) {
             html2canvas(mydiv, { backgroundColor: null }).then(function (
                 canvas
             ) {
-                targetBak.style.filter = "opacity(0)";
                 mydiv.remove();
                 canvas.style.position = "absolute";
                 canvas.style.top = "0px";
@@ -169,9 +165,6 @@ function domBoom(target, onfinish) {
                     maxVy: 0.1,
                     speed: 10,
                     onBoomEnd: function () {
-                        targetBak.remove();
-                        // targetBak.style.filter = '';
-                        if (onfinish) onfinish();
                         canvas.remove();
                     },
                 };
@@ -488,10 +481,11 @@ export default {
                     document.getElementById(obj).style.display = "";
 
                 document.getElementById("btnremove").onclick = function () {
-                    var modelName = target.querySelector("h2").innerText;
+                    const model = findModelByName(target.querySelector("h2").innerText);
                     domBoom(target);
-                    setTimeout(() => {
-                        removeUserModels(modelName);
+                    setTimeout(async () => {
+                        const error = await changeUserModel(model, null);
+                        if (error) mdui.snackbar({ message: app.language.modelVierer[error] });
                     }, 1000);
                     rightclick.onclick();
                 };
@@ -559,20 +553,9 @@ export default {
             accessories: {},
             binding: app.modelImporterType == "fbx" ? mixamorig : {},
         };
-        addUserModels(model);
-        app.userModels.push(model);
-        app.showModelImporter = 0;
-        setTimeout(async () => {
-            addRightClick();
-            for (var e of document.querySelectorAll(".my-img")) {
-                if (e.src.includes("framework.html")) continue;
-                var theme = await themeFromImage(e);
-                applyTheme(theme, {
-                    target: e.parentElement,
-                    dark: darkMode,
-                });
-            }
-        }, 500);
+        const error = await changeUserModel(null, model);
+        if (error) mdui.snackbar({ message: app.language.modelVierer[error] });
+        else app.showModelImporter = 0;
     };
 
     mdui.mutation();
@@ -590,14 +573,11 @@ ipcRenderer.on("switch-tab", (ev, data) => {
     window.sysmocapApp.tab = data;
 });
 
-// the model viewer (a separate window) saved a model edit -> re-sync the user-model
-// list so the library + the next openModelViewer reflect it (#75/#65). electron-
-// localstorage caches per-process, so we take the fresh list from the IPC payload
-// rather than re-reading storage (which would return this window's stale cache).
-ipcRenderer.on("userModelsChanged", (ev, list) => {
-    if (!Array.isArray(list)) return;
-    setUserModels(list); // keep setting.js's in-memory list current (avoid clobber on next import)
-    app.userModels = JSON.parse(JSON.stringify(list));
+ipcRenderer.on("userModelsChanged", (ev, list, previous, model) => {
+    app.userModels = list;
+    if (previous && app.selectModel === JSON.stringify(previous)) {
+        app.selectModel = JSON.stringify(model || app.builtIn[0]);
+    }
     nextTick(() => {
         addRightClick();
         if (app.settings.ui.useNewModelUI) modelOnload();

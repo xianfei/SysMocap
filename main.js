@@ -22,6 +22,7 @@ const { TouchBarLabel, TouchBarButton, TouchBarSpacer } = TouchBar
 const os = require("os");
 const platform = os.platform();
 const { Worker } = require("worker_threads");
+const { isDeepStrictEqual } = require("node:util");
 const Color = require('color');
 
 
@@ -80,6 +81,7 @@ app.commandLine.appendSwitch('enable-features', 'PlatformHEVCDecoderSupport');
 // Keep a global reference of the window object, if you don't, the window will
 // be closed automatically when the JavaScript object is garbage collected.
 let mainWindow;
+const modelEditors = new WeakMap();
 
 function createWindow() {
     // Create the browser window.
@@ -322,6 +324,8 @@ function createModelViewerWindow(args) {
         },
     });
 
+    modelEditors.set(viewer.webContents, args.model);
+
     // and load the index.html of the app.
     viewer.loadURL('about:blank')
     electronRemoteMain.enable(viewer.webContents);
@@ -445,6 +449,10 @@ ipcMain.on("openPDF", function (event, arg) {
 
 var worker = null;
 
+function fromSettings(event) {
+    return mainWindow && event.senderFrame === mainWindow.webContents.mainFrame;
+}
+
 ipcMain.on("startWebServer", function (event, ...arg) {
     if (worker) worker.terminate(); // never leak a previous worker thread
     worker = new Worker(__dirname + "/webserv/worker.js");
@@ -470,9 +478,36 @@ ipcMain.on("stopWebServer", function (event, arg) {
     worker = null;
 });
 
-// model viewer edited a user model -> relay the fresh list to the main window
-ipcMain.on("userModelsChanged", function (event, list) {
-    if (mainWindow) mainWindow.webContents.send("userModelsChanged", list);
+// electron-localstorage caches the whole profile in each process. Keep all writes
+// in main so a settings save or an older viewer cannot restore a stale model list.
+ipcMain.on("saveSettings", (event, settings) => {
+    if (!fromSettings(event)) return;
+    storage.setItem("sysmocap-global-settings", settings);
+    storage.setItem("useDgpu", settings.performance.useDgpu);
+    storage.setItem("useDMoc", settings.performance.useDescrertionProcess);
+    storage.setItem("used", true);
+    storage.setItem("useDark", settings.ui.isDark);
+});
+
+ipcMain.handle("changeUserModel", (event, previous, model) => {
+    const viewerModel = modelEditors.get(event.sender);
+    if (!fromSettings(event) && (
+        event.senderFrame !== event.sender.mainFrame || !viewerModel || viewerModel.isBuildIn ||
+        !isDeepStrictEqual(viewerModel, previous) || !model
+    )) return "modelChanged";
+    const models = [...(storage.getItem("sysmocap-user-models") || [])];
+    if (previous) {
+        const index = models.findIndex(item => isDeepStrictEqual(item, previous));
+        if (index === -1) return "modelChanged";
+        if (model) models[index] = model;
+        else models.splice(index, 1);
+    } else {
+        models.push(model);
+    }
+    if (!storage.setItem("sysmocap-user-models", models)) return "saveFailed";
+    if (viewerModel) modelEditors.set(event.sender, model);
+    mainWindow?.webContents.send("userModelsChanged", models, previous, model);
+    return null;
 });
 
 // This method will be called when Electron has finished

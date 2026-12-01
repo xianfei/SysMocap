@@ -10,9 +10,9 @@
  *  xianfei 2022.3
  */
 
+const { ipcRenderer } = require("electron");
 const storage = require("electron-localstorage");
-var remote = require("@electron/remote");
-storage.setStoragePath(remote.getGlobal("storagePath").jsonPath);
+storage.setStoragePath(require("@electron/remote").getGlobal("storagePath").jsonPath);
 
 var currentVer = 0.5;
 
@@ -87,55 +87,19 @@ function getSettings() {
 
 var globalSettings = getSettings();
 
-function getUserModels() {
-    var models = storage.getItem("sysmocap-user-models");
-    if (!models) models = [];
-    return models;
+function saveSettings(settings = globalSettings) {
+    ipcRenderer.send("saveSettings", JSON.parse(JSON.stringify(settings)));
 }
 
-var models = getUserModels();
-
-function saveSettings(settings) {
-    if (!settings) settings = globalSettings;
-    storage.setItem("sysmocap-global-settings", settings);
-    if (settings.performance.useDgpu) storage.setItem("useDgpu", true);
-    else storage.setItem("useDgpu", false);
-    if (settings.performance.useDescrertionProcess) storage.setItem("useDMoc", true);
-    else storage.setItem("useDMoc", false);
-    storage.setItem("used", true);
-    if (settings.ui.isDark) storage.setItem("useDark", true);
-    else storage.setItem("useDark", false);
-}
-
-function addUserModels(model) {
-    if (!model) return;
-    models.push(model);
-    storage.setItem("sysmocap-user-models", models);
-}
-
-// remove from models name is same as the one to be removed
-function removeUserModels(name) {
-    var index = models.findIndex(function (element) {
-        return element.name === name;
-    });
-    if (index > -1) models.splice(index, 1);
-    storage.setItem("sysmocap-user-models", models);
-}
-
-// replace the in-memory list (used to re-sync one window after another window edited
-// a model; done in-place so the exported `userModels`/`models` reference stays valid)
-function setUserModels(list) {
-    models.length = 0;
-    if (Array.isArray(list)) models.push(...list);
+// Vue models may be reactive proxies, which Electron cannot structured-clone.
+function changeUserModel(previous, model) {
+    return ipcRenderer.invoke("changeUserModel", ...JSON.parse(JSON.stringify([previous, model])));
 }
 
 module.exports = {
-    getSettings: getSettings,
-    globalSettings: globalSettings,
-    saveSettings: saveSettings,
-    getUserModels: getUserModels,
-    setUserModels: setUserModels,
-    userModels: models,
-    addUserModels: addUserModels,
-    removeUserModels: removeUserModels,
+    getSettings,
+    globalSettings,
+    saveSettings,
+    userModels: storage.getItem("sysmocap-user-models") || [],
+    changeUserModel,
 };

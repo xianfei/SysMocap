@@ -189,10 +189,7 @@
                 <li
                     class="mdui-list-item mdui-ripple"
                     v-show="showOpts || showOpts2"
-                    @click="
-                        showOpts = showOpts2 = false;
-                        saveJson();
-                    "
+                    @click="saveJson"
                     style="width: 175px"
                 >
                     <i class="mdui-icon material-icons">arrow_back</i>
@@ -205,7 +202,7 @@
             <div v-if="model.type == 'vrm'" v-show="showOpts" style="margin-top: 80px">
                 <ul class="mdui-list" style="margin-top: 20px">
                     <li
-                        v-for="(k, i) in Object.keys(model.accessories)"
+                        v-for="(k, i) in Object.keys(model.accessories || {})"
                         :key="k"
                         class="mdui-list-item mdui-ripple"
                         @click="toggleShow(model.accessories[k], $event)"
@@ -261,11 +258,12 @@ import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
 // the prebuilt bundle (the package main is Svelte source Rolldown can't parse)
+import { EditorView } from "@codemirror/view";
 import { JSONEditor } from "../../node_modules/svelte-jsoneditor/dist/jsoneditor.js";
 import { resolveModelPath } from "../render/modelPath.js";
 
 const { languages } = require("../../utils/language.js");
-const { globalSettings, removeUserModels, addUserModels, userModels } = require("../../utils/setting.js");
+const { globalSettings, changeUserModel } = require("../../utils/setting.js");
 
 // launch input passed via webPreferences.additionalArguments (process.argv)
 let args;
@@ -295,6 +293,7 @@ export default {
             bones: [],
             showOpts: false,
             showOpts2: false,
+            saving: false,
             languages: languages[globalSettings.ui.language],
             settings: globalSettings,
             loaded: false,
@@ -540,23 +539,41 @@ export default {
                     content.innerText.substr(this.languages.modelVierer.show.length);
             }
         },
-        saveJson() {
-            const e = this._editor;
-            const jsonChanged = e.get().json ? e.get().json : JSON.parse(e.get().text);
-            if (JSON.stringify(args.model) == JSON.stringify(jsonChanged)) return;
-            if (this.model.isBuildIn) {
-                this.failedText = "内建模型不能修改！";
-                this.failed = true;
-                return;
+        async saveJson() {
+            if (this.saving) return;
+            if (this.showOpts2) {
+                this.saving = true;
+                try {
+                    const content = this._editor.get();
+                    // JSONEditor debounces code-mode changes. Read the live document
+                    // so Save also captures the last keystroke or paste.
+                    const code = EditorView.findFromDOM(document.getElementById("jsoneditor"));
+                    const edited = code
+                        ? JSON.parse(code.state.doc.toString())
+                        : content.json ?? JSON.parse(content.text);
+                    if (!["name", "path", "type"].every(key => typeof edited?.[key] === "string" && edited[key])) {
+                        throw new Error(this.languages.modelVierer.invalidModel);
+                    }
+                    if (JSON.stringify(this.model) !== JSON.stringify(edited)) {
+                        if (this.model.isBuildIn) throw new Error(this.languages.modelVierer.readOnly);
+                        const previous = JSON.stringify(this.model);
+                        const error = await changeUserModel(this.model, edited);
+                        if (error) throw new Error(this.languages.modelVierer[error]);
+                        if (localStorage.getItem("selectModel") === previous) {
+                            localStorage.setItem("selectModel", JSON.stringify(edited));
+                        }
+                        this.model = edited;
+                    }
+                    this.failed = false;
+                } catch (error) {
+                    this.failedText = error.message;
+                    this.failed = true;
+                    return;
+                } finally {
+                    this.saving = false;
+                }
             }
-            removeUserModels(this.model.name);
-            addUserModels(jsonChanged);
-            this.model = jsonChanged;
-            // notify the main window so the library + future opens reflect the edit
-            require("electron").ipcRenderer.send(
-                "userModelsChanged",
-                JSON.parse(JSON.stringify(userModels))
-            );
+            this.showOpts = this.showOpts2 = false;
         },
     },
 };

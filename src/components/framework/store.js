@@ -15,13 +15,10 @@ const { shell } = require("electron");
 const platform = require("os").platform();
 
 const {
-    getSettings,
     globalSettings,
     saveSettings,
     userModels,
-    addUserModels,
-    removeUserModels,
-    setUserModels,
+    changeUserModel,
 } = require("../../../utils/setting.js");
 const { languages } = require("../../../utils/language.js");
 const builtInModels = require("../../../models/models.json");
@@ -33,12 +30,22 @@ const darkMode = window.matchMedia("(prefers-color-scheme: dark)").matches;
 window.remote = remote;
 window.ipcRenderer = ipcRenderer;
 
+// Older profiles can contain a selected-model snapshot from before a JSON edit.
+function getSelectedModel() {
+    try {
+        const saved = JSON.parse(localStorage.getItem("selectModel"));
+        return [...userModels, ...builtInModels].find(model =>
+            model.name === saved?.name && model.path === saved?.path
+        ) || builtInModels[0];
+    } catch {
+        return builtInModels[0];
+    }
+}
+
 export const state = reactive({
     tab: "model",
     builtIn: builtInModels,
-    selectModel: localStorage.getItem("selectModel")
-        ? localStorage.getItem("selectModel")
-        : JSON.stringify(builtInModels[0]),
+    selectModel: JSON.stringify(getSelectedModel()),
     language: languages[globalSettings.ui.language],
     videoSource: "camera",
     videoPath: "",
@@ -51,7 +58,7 @@ export const state = reactive({
     appVersion: remote.getGlobal("appInfo").appVersion,
     glRenderer: "Unknown",
     platform: platform,
-    userModels: JSON.parse(JSON.stringify(userModels)),
+    userModels,
     theme: {},
     document: markRaw(document),
     camera: "",
@@ -72,8 +79,6 @@ export {
     platform,
     darkMode,
     saveSettings,
-    addUserModels,
-    removeUserModels,
-    setUserModels,
+    changeUserModel,
     languages,
 };
