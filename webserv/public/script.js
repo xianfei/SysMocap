@@ -25,7 +25,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import Stats from "three/addons/libs/stats.module.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { applyHandRig } from "./vrmRig.js";
+import { applyHandRig, prepareAnimatedVrm } from "./vrmRig.js";
 import { VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
 
 
@@ -134,6 +134,7 @@ loader.load(
             VRMUtils.removeUnnecessaryVertices(gltf.scene);
             VRMUtils.removeUnnecessaryJoints(gltf.scene);
             const vrm = gltf.userData.vrm;
+            prepareAnimatedVrm(vrm.scene);
             scene.add(vrm.scene);
             if (vrm.meta.metaVersion === "0") {
                 vrm.scene.rotation.y = Math.PI; // Rotate model 180deg to face camera

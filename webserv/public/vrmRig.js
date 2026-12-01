@@ -30,3 +30,10 @@ export function applyHandRig(side, hand, pose, rotate) {
         }
     }
 }
+
+export function prepareAnimatedVrm(scene) {
+    scene.traverse(object => {
+        // Bone motion can put clothing in view after its cached sphere was outside it.
+        if (object.isSkinnedMesh) object.frustumCulled = false;
+    });
+}
