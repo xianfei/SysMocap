@@ -8,18 +8,18 @@
             content="viewport-fit=cover, user-scalable=no, width=device-width, initial-scale=1, maximum-scale=1"
         />
         
-        <script src='/node_modules/socket.io/client-dist/socket.io.js'></script>
+        <script src='/socket.io/socket.io.js'></script>
 
         <link rel="stylesheet" href="style.css" />
     </head>
     <body>
-        <script src="/node_modules/kalidokit/dist/kalidokit.umd.js"></script>
+        <script src="/viewer-assets/kalidokit/dist/kalidokit.umd.js"></script>
         <script type="importmap">
             {
                 "imports": {
-                    "three": "../node_modules/three/build/three.module.js",
-                    "three/addons/": "../node_modules/three/examples/jsm/",
-                    "@pixiv/three-vrm": "../node_modules/@pixiv/three-vrm/lib/three-vrm.module.js"
+                    "three": "/viewer-assets/three/build/three.module.js",
+                    "three/addons/": "/viewer-assets/three/examples/jsm/",
+                    "@pixiv/three-vrm": "/viewer-assets/@pixiv/three-vrm/lib/three-vrm.module.js"
                 }
             }
         </script>

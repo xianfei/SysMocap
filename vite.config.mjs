@@ -8,7 +8,7 @@ import { resolve } from "node:path";
  *  SysMocap Vite config — multi-page (MPA) build for the 5 Electron renderer
  *  pages. The web client (webserv/public) is intentionally NOT a Vite input:
  *  it is served raw by express and must keep its native importmap + raw
- *  /node_modules URLs + CSP unsafe-eval (see docs/REFACTOR.md, Invariant 6).
+ *  /viewer-assets URLs + CSP unsafe-eval (see docs/REFACTOR.md, Invariant 6).
  *
  *  Strategy (F1, low-disruption): entry modules' bare ESM imports (three,
  *  @pixiv/three-vrm, src/* shared modules) are bundled by Vite; the remaining

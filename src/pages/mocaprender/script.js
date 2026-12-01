@@ -32,18 +32,7 @@ const fileType = modelObj.path
     .substring(modelObj.path.lastIndexOf(".") + 1)
     .toLowerCase();
 
-// Mocap data forwarding: only require electron IPC when forwarding is enabled.
-// Channel names are load-bearing — keep 'startWebServer' and 'sendBoradcast'.
-let ipcRenderer = null;
-if (globalSettings.forward.enableForwarding)
-    ipcRenderer = require("electron").ipcRenderer;
-if (ipcRenderer)
-    ipcRenderer.send(
-        "startWebServer",
-        parseInt(globalSettings.forward.port),
-        JSON.stringify(modelObj),
-        globalSettings.forward.supportForWebXR
-    );
+const ipcRenderer = require("electron").ipcRenderer;
 
 const root = createApp({
     components: { MocapStage, InputPreview },
@@ -60,7 +49,7 @@ const root = createApp({
             settings: globalSettings,
             fileType: fileType,
             onRigged: (rigged) => {
-                if (ipcRenderer)
+                if (globalSettings.forward.enableForwarding)
                     ipcRenderer.send("sendBoradcast", {
                         type: "xf-sysmocap-data",
                         riggedPose: rigged.riggedPose,

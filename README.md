@@ -135,6 +135,12 @@ npm i
 npm start
 ```
 
+### Viewer links for OBS and LAN devices
+
+Enable forwarding in Settings and choose **Copy viewer link**. Paste the link into your browser or OBS browser source. When upgrading from a version that used a bare host and port, replace that address once. The default link works again after a restart. **Regenerate** revokes the previous link and disconnects viewers.
+
+Choose **This computer** for local OBS or select a LAN address for another device. LAN access is enabled by default. Turn on **Use a new viewer link for each session** for a new link per forwarding session. Custom clients use the value after `#` as the bearer token for model requests and as `auth.token` when connecting to Socket.IO.
+
 ### Notice
 
 1. HTTP & HTTPS will use **same port** in Mocap Data Forward.

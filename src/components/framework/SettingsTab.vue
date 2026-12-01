@@ -255,33 +255,62 @@
                 </h1>
                 <div class="settings-item" v-show="platform!=='web'">
                     <label class="mdui-switch">
-                        <span><i class="mdui-icon material-icons"
-                                style="margin-right: 10px; margin-top: -3px">wifi_tethering</i>{{language.tabSettings.forward.enableForwarding}}</span>
+                        <span><i class="material-icons-outlined forward-icon" aria-hidden="true">wifi_tethering</i>{{language.tabSettings.forward.enableForwarding}}</span>
                         <input type="checkbox" v-model="settings.forward.enableForwarding" />
                         <i class="mdui-switch-icon"></i>
                     </label>
                 </div>
                 <div class="settings-item" v-show="settings.forward.enableForwarding"
-                    onclick="mdui.prompt('',window.sysmocapApp.language.tabSettings.forward.editPort,(s)=>{window.sysmocapApp.settings.forward.port = parseInt(s)},()=>{},{defaultValue:window.sysmocapApp.settings.forward.port})">
-                    <span><span class="material-icons-outlined"> cable
-                        </span>{{language.tabSettings.forward.port}}</span>
+                    @click="editPort">
+                    <span><i class="material-icons-outlined forward-icon" aria-hidden="true">cable</i>{{language.tabSettings.forward.port}}</span>
                     <span style="
                                 float: right;
                                 margin-right: 10px;
                                 font-weight: 600;
                             " class="mdui-text-color-theme-accent">{{settings.forward.port}}</span>
                 </div>
-                <div class="settings-item" v-show="false && settings.forward.enableForwarding">
-                    <label class="mdui-switch">
-                        <span>{{language.tabSettings.forward.useSSL}}</span>
-                        <input type="checkbox" v-model="settings.forward.useSSL" />
-                        <i class="mdui-switch-icon"></i>
+                <template v-if="settings.forward.enableForwarding">
+                    <div class="settings-item">
+                        <label class="mdui-switch">
+                            <span><i class="material-icons-outlined forward-icon" aria-hidden="true">lan</i>{{forwardText.lan}}</span>
+                            <input type="checkbox" v-model="settings.forward.allowLan" />
+                            <i class="mdui-switch-icon"></i>
+                        </label>
+                    </div>
+                    <div class="settings-item link-mode">
+                        <label for="temporary-viewer-link">
+                            <i class="material-icons-outlined forward-icon" aria-hidden="true">timer</i>{{forwardText.useTemporary}}
+                        </label>
+                        <div class="link-help">
+                            <button type="button" :aria-label="forwardText.linkHelp" aria-describedby="viewer-link-tip">
+                                <i class="mdui-icon material-icons" aria-hidden="true">info_outline</i>
+                            </button>
+                            <div id="viewer-link-tip" class="mdui-tooltip" role="tooltip">{{forwardText.linkTooltip}}</div>
+                        </div>
+                        <label class="mdui-switch">
+                            <input id="temporary-viewer-link" type="checkbox" v-model="settings.forward.temporaryLink"
+                                aria-describedby="viewer-link-tip" />
+                            <i class="mdui-switch-icon"></i>
+                        </label>
+                    </div>
+                    <label v-if="settings.forward.allowLan" class="forward-row address">
+                        <span><i class="material-icons-outlined forward-icon" aria-hidden="true">devices</i>{{forwardText.address}}</span>
+                        <select v-model="host" @focus="refreshAddresses">
+                            <option value="127.0.0.1">{{forwardText.local}} · 127.0.0.1</option>
+                            <option v-for="ip in addresses" :key="ip" :value="ip">{{ ip }}</option>
+                        </select>
                     </label>
-                </div>
+                    <div :class="{ 'forward-link': settings.forward.temporaryLink }">
+                        <p v-if="settings.forward.temporaryLink">{{forwardText.temporaryHint}}</p>
+                        <div class="forward-row link-actions">
+                            <button @click="copyLink"><i class="material-icons-outlined forward-icon" aria-hidden="true">content_copy</i>{{forwardText.copy}}</button>
+                            <button @click="regenerate">{{forwardText.rotate}}</button>
+                        </div>
+                    </div>
+                </template>
                 <div class="settings-item" v-show="settings.forward.enableForwarding">
                     <label class="mdui-switch">
-                        <span><span class="material-icons-outlined">
-                                view_in_ar </span>{{language.tabSettings.forward.supportForWebXR}}<i
+                        <span><i class="material-icons-outlined forward-icon" aria-hidden="true">view_in_ar</i>{{language.tabSettings.forward.supportForWebXR}}<i
                                 class="mdui-icon material-icons"
                                 mdui-tooltip="{content: window.sysmocapApp.language.tabSettings.forward.webXRtips}"
                                 style="margin-top: -2.5px; margin-left: 2px">info_outline</i></span>
@@ -559,7 +588,112 @@
 </template>
 
 <script>
-import { toRefs } from "vue";
+import { computed, ref, toRefs, watch } from "vue";
 import { state } from "./store.js";
-export default { name: "SettingsTab", setup() { return { ...toRefs(state) }; } };
+const { clipboard, ipcRenderer } = require("electron");
+const { networkInterfaces } = require("node:os");
+
+export default {
+    name: "SettingsTab",
+    setup() {
+        const forwardText = computed(() => state.language.tabSettings.forward);
+        const host = ref("127.0.0.1");
+        const addresses = ref([]);
+        const notify = key => mdui.snackbar({ message: forwardText.value[key] });
+        function refreshAddresses() {
+            addresses.value = [...new Set(Object.values(networkInterfaces()).flat()
+                .filter(ip => !ip.internal && (ip.family === "IPv4" || ip.family === 4))
+                .map(ip => ip.address))];
+            if (host.value !== "127.0.0.1" && !addresses.value.includes(host.value))
+                host.value = addresses.value[0] || "127.0.0.1";
+        }
+        watch(() => state.settings.forward.allowLan, enabled => {
+            refreshAddresses();
+            if (!enabled) host.value = "127.0.0.1";
+        }, { immediate: true });
+        async function copyLink() {
+            const forward = state.settings.forward;
+            try {
+                const key = await ipcRenderer.invoke("forwardingKey", forward.temporaryLink);
+                const protocol = forward.supportForWebXR ? "https" : "http";
+                const address = forward.allowLan ? host.value : "127.0.0.1";
+                clipboard.writeText(protocol + "://" + address + ":" + forward.port + "/#" + key);
+                notify("copied");
+            } catch { notify("failed"); }
+        }
+        function regenerate() {
+            const text = forwardText.value;
+            mdui.confirm(text.rotatePrompt, text.rotate, async () => {
+                try {
+                    await ipcRenderer.invoke("rotateForwardingKey", state.settings.forward.temporaryLink);
+                    notify("rotated");
+                } catch { notify("failed"); }
+            }, () => {}, { confirmText: text.confirm, cancelText: text.cancel });
+        }
+        function editPort() {
+            mdui.prompt("", forwardText.value.editPort, value => {
+                const port = Number(value);
+                if (Number.isInteger(port) && port > 0 && port <= 65535)
+                    state.settings.forward.port = String(port);
+                else notify("invalidPort");
+            }, () => {}, { defaultValue: state.settings.forward.port,
+                confirmText: state.settings.ui.language === "zh" ? "确定" : "OK", cancelText: forwardText.value.cancel });
+        }
+        return { ...toRefs(state), forwardText, host, addresses, refreshAddresses, copyLink, regenerate, editPort };
+    },
+};
 </script>
+
+<style scoped>
+.link-mode { display: flex; align-items: baseline; }
+.link-mode label { width: auto; cursor: pointer; }
+.link-mode .mdui-switch { width: 50px; margin-left: auto; }
+.link-help { position: relative; align-self: flex-start; }
+.link-help button { padding: 0 2px; border: 0; background: transparent; color: inherit; cursor: help; }
+.link-help .mdui-tooltip {
+    top: 100%;
+    left: 50%;
+    width: max-content;
+    max-width: 250px;
+    background: #505157;
+    visibility: hidden;
+    transform: translateX(-50%);
+}
+.link-help:hover .mdui-tooltip, .link-help:focus-within .mdui-tooltip {
+    visibility: visible;
+    opacity: 1;
+}
+.forward-link {
+    padding: 14px 16px;
+    margin: 0 0 18px;
+    background: var(--md-sys-color-surface-container, rgba(128,128,128,.08));
+    border: 1px solid var(--md-sys-color-outline-variant, #8885);
+    border-radius: 10px;
+}
+.forward-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.forward-link p { font-size: 13px; line-height: 1.5; margin: 0 0 10px; }
+.address, .link-actions { min-height: 36px; margin: 0 0 14px; }
+.material-icons-outlined.forward-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    flex: 0 0 22px;
+    margin: 0 10px 0 0;
+    color: #777;
+    font-size: 21px;
+    line-height: 1;
+    vertical-align: middle;
+    transform: none;
+}
+.address select { font: inherit; color: inherit; background: transparent; border: 0; cursor: pointer; }
+.address option { background: Canvas; color: CanvasText; }
+.link-actions button {
+    display: inline-flex; align-items: center; background: transparent; color: inherit;
+    font: inherit; cursor: pointer; border: 0; padding: 4px 0;
+}
+.link-actions button:last-child { color: var(--md-sys-color-primary, #4556a0); }
+.link-actions button:hover { text-decoration: underline; }
+.forward-link .link-actions { margin: 0; }
+</style>

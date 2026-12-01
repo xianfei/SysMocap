@@ -16,10 +16,23 @@ const clamp = Kalidokit.Utils.clamp;
 const lerp = Kalidokit.Vector.lerp;
 
 // websocket setup
-const socket = io();
+const token = location.hash.slice(1);
+const socket = io({ auth: { token } });
 
-import { ARButton } from "/node_modules/three/examples/jsm/webxr/ARButton.js";
-import { VRButton } from "/node_modules/three/examples/jsm/webxr/VRButton.js";
+async function readPrivateResource(url) {
+    const response = await fetch(url, { headers: { Authorization: "Bearer " + token } });
+    if (!response.ok) {
+        const message = navigator.language.startsWith("zh")
+            ? "观看链接无效，请从 SysMocap 的转发设置重新复制。"
+            : "Invalid viewer link. Copy the link from SysMocap forwarding settings.";
+        document.body.textContent = message;
+        throw new Error(message);
+    }
+    return response;
+}
+
+import { ARButton } from "three/addons/webxr/ARButton.js";
+import { VRButton } from "three/addons/webxr/VRButton.js";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
@@ -39,7 +52,7 @@ const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(window.devicePixelRatio);
 
-const useXRres = await fetch("/useWebXR");
+const useXRres = await readPrivateResource("/useWebXR");
 const useXR = await useXRres.json();
 if (useXR) {
     renderer.xr.enabled = true;
@@ -72,7 +85,7 @@ orbitControls.update();
 const scene = new THREE.Scene();
 
 // model info
-const modelInfoRes = await fetch("/modelInfo");
+const modelInfoRes = await readPrivateResource("/modelInfo");
 var modelObj = await modelInfoRes.json();
 var modelPath = modelObj.path;
 
@@ -116,10 +129,13 @@ if (fileType == "fbx") {
 }
 // Import Character
 loader.crossOrigin = "anonymous";
+// Fetch the private model separately so loaders never forward its credential to texture URLs.
+const modelUrl = URL.createObjectURL(await (await readPrivateResource(modelPath)).blob());
 loader.load(
-    modelPath,
+    modelUrl,
 
     (gltf) => {
+        URL.revokeObjectURL(modelUrl);
         var model = null;
         if (fileType == "fbx") {
             model = gltf;
@@ -192,7 +208,7 @@ loader.load(
             "%"
         ),
 
-    (error) => console.error(error)
+    (error) => { URL.revokeObjectURL(modelUrl); console.error(error); }
 );
 
 function capitalizeFirstLetterToLowerCase(str) {
