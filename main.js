@@ -21,7 +21,6 @@ const {
 const { TouchBarLabel, TouchBarButton, TouchBarSpacer } = TouchBar
 const os = require("os");
 const platform = os.platform();
-const { Worker } = require("worker_threads");
 const { isDeepStrictEqual } = require("node:util");
 const Color = require('color');
 
@@ -157,6 +156,7 @@ function createWindow() {
         // Dereference the window object, usually you would store windows
         // in an array if your app supports multi windows, this is the time
         // when you should delete the corresponding element.
+        forwarding.stop();
         renderView = null;
         mainWindow = null;
     });
@@ -447,35 +447,41 @@ ipcMain.on("openPDF", function (event, arg) {
     createPdfViewerWindow(arg);
 });
 
-var worker = null;
+const forwarding = require("./webserv/forwarding").createForwarding(_path_dir, code => {
+    mainWindow?.webContents.send("forwardingError", code);
+});
 
 function fromSettings(event) {
     return mainWindow && event.senderFrame === mainWindow.webContents.mainFrame;
 }
 
-ipcMain.on("startWebServer", function (event, ...arg) {
-    if (worker) worker.terminate(); // never leak a previous worker thread
-    worker = new Worker(__dirname + "/webserv/worker.js");
-    worker.postMessage({ type: "startWebServer", arg: arg });
+ipcMain.handle("forwardingKey", (event, temporary) => {
+    if (!fromSettings(event)) throw new Error("Unknown window");
+    return forwarding.keyFor(temporary === true);
 });
 
-ipcMain.on("sendBoradcast", function (event, arg) {
-    if (worker)
-        worker.postMessage({ type: "sendBroadcast", arg: JSON.stringify(arg) });
+ipcMain.handle("rotateForwardingKey", (event, temporary) => {
+    if (!fromSettings(event)) throw new Error("Unknown window");
+    return forwarding.rotate(temporary === true);
 });
 
-ipcMain.on("sendBoradcastNew", function (event, arg) {
+ipcMain.on("startWebServer", (event, config) => {
+    if (!fromSettings(event)) return;
+    forwarding.start(config).catch(error => {
+        forwarding.stop();
+        mainWindow?.webContents.send("forwardingError", error.code || "ERROR");
+    });
+});
+
+ipcMain.on("sendBoradcast", (event, arg) => forwarding.broadcast(arg));
+
+ipcMain.on("sendBoradcastNew", (event, arg) => {
     mainWindow.webContents.send("sendRenderDataForward", arg);
-    if (worker)
-        worker.postMessage({ type: "sendBroadcast", arg: JSON.stringify(arg) });
+    forwarding.broadcast(arg);
 });
 
-ipcMain.on("stopWebServer", function (event, arg) {
-    if (worker) {
-        worker.postMessage({ type: "stopWebServer" });
-        worker.terminate(); // free the thread + its listening socket (was leaked)
-    }
-    worker = null;
+ipcMain.on("stopWebServer", event => {
+    if (fromSettings(event)) forwarding.stop();
 });
 
 // electron-localstorage caches the whole profile in each process. Keep all writes

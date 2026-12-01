@@ -24,15 +24,6 @@ const fileType = modelObj.path
     .substring(modelObj.path.lastIndexOf(".") + 1)
     .toLowerCase();
 
-// start the forwarding web server when enabled (channel name is load-bearing)
-if (globalSettings.forward.enableForwarding)
-    ipcRenderer.send(
-        "startWebServer",
-        parseInt(globalSettings.forward.port),
-        JSON.stringify(modelObj),
-        globalSettings.forward.supportForWebXR
-    );
-
 createHolisticPipeline({
     settings: globalSettings,
     fileType: fileType,
@@ -47,8 +38,6 @@ createHolisticPipeline({
         // forward to the render iframe; sendBoradcastNew ALSO fans out to the web
         // server worker (sendRenderData is the render-iframe-only path). Both
         // channel spellings are load-bearing — keep them.
-        if (globalSettings.forward.enableForwarding)
-            ipcRenderer.send("sendBoradcastNew", payload);
-        else ipcRenderer.send("sendRenderData", payload);
+        ipcRenderer.send("sendBoradcastNew", payload);
     },
 });

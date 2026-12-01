@@ -57,7 +57,7 @@ function getSettings() {
                 enableForwarding: false,
                 port: "8080",
                 useSSL: true,
-                supportForWebXR: "false",
+                supportForWebXR: false,
             },
             mediapipe: {
                 modelComplexity: "2",
@@ -82,6 +82,9 @@ function getSettings() {
     // that would discard all existing user settings (the gate above). New fields
     // just default in when missing from a previously-saved settings object.
     if (settings.ui.useLiquidGlass === undefined) settings.ui.useLiquidGlass = macOS26Plus;
+    settings.forward.allowLan ??= true;
+    settings.forward.temporaryLink ??= false;
+    settings.forward.supportForWebXR = [true, "true"].includes(settings.forward.supportForWebXR);
     return settings;
 }
 

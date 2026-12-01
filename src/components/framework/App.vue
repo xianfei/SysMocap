@@ -563,6 +563,25 @@ export default {
             // --- iframe data bridge, startMocap, update check (formerly module scope) ---
 var isMocaping = false;
 
+function syncForwarding() {
+    const { enableForwarding, port, allowLan, temporaryLink, supportForWebXR } = app.settings.forward;
+    if (!enableForwarding) {
+        ipcRenderer.send("stopWebServer");
+        return;
+    }
+    ipcRenderer.send("startWebServer", {
+        port: Number(port), allowLan, temporary: temporaryLink, useXR: supportForWebXR,
+        model: JSON.parse(localStorage.getItem("modelInfo")),
+    });
+}
+
+watch(() => app.settings.forward, () => {
+    if (isMocaping) syncForwarding();
+}, { deep: true });
+ipcRenderer.on("forwardingError", (_event, code) => {
+    mdui.snackbar({ message: app.language.tabSettings.forward.failed + " (" + code + ")" });
+});
+
 const iframeWindow = document.getElementById("foo").contentWindow;
 
 ipcRenderer.on("sendRenderDataForward", (ev, data) => {
@@ -606,6 +625,7 @@ window.startMocap = async function (e) {
         }
         isMocaping = true;
         localStorage.setItem("modelInfo", app.selectModel);
+        syncForwarding();
         localStorage.setItem("useCamera", app.videoSource);
         localStorage.setItem("cameraId", app.camera);
         localStorage.setItem("videoFile", app.videoPath[0]);
@@ -648,8 +668,7 @@ window.startMocap = async function (e) {
         }
         document.getElementById("foo").src = "about:blank";
 
-        if (window.sysmocapApp.settings.forward.enableForwarding)
-            ipcRenderer.send("stopWebServer");
+        ipcRenderer.send("stopWebServer");
 
         e.innerHTML =
             '<i class="mdui-icon material-icons">play_arrow</i>' +

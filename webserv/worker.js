@@ -1,14 +1,5 @@
-const { Worker, parentPort } = require("worker_threads");
+const { parentPort, workerData } = require("node:worker_threads");
+const { startServer } = require("./server");
 
-var my_server = require("./server.js");
-
-parentPort.on("message", (message) => {
-    if(message.type == 'startWebServer'){
-        my_server.startServer(...message.arg);
-    }else if(message.type == 'stopWebServer'){
-        if(my_server)my_server.stopServer();
-        my_server = null;
-    }else if(message.type == 'sendBroadcast'){
-        if(my_server)my_server.sendBroadcast(message.arg);
-    }
-});
+const broadcast = startServer(workerData);
+parentPort.on("message", broadcast);
