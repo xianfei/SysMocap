@@ -20,6 +20,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import Stats from "three/addons/libs/stats.module.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { applyHandRig } from "../../webserv/public/vrmRig.js";
 import { VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
 import { evalAxisExpr } from "./binding.js";
 import { resolveModelPath } from "./modelPath.js";
@@ -454,50 +455,9 @@ export function createAvatarRenderer({ settings, modelObj, continuousData = null
             rigRotation("RightLowerLeg", riggedPose.RightLowerLeg);
         }
 
-        // Animate Hands
-        if (riggedLeftHand && fileType == "vrm") {
-            rigRotation("LeftHand", {
-                z: riggedPose?.LeftHand?.z ?? 0,
-                y: riggedLeftHand.LeftWrist.y,
-                x: riggedLeftHand.LeftWrist.x,
-            });
-            rigRotation("LeftRingProximal", riggedLeftHand.LeftRingProximal);
-            rigRotation("LeftRingIntermediate", riggedLeftHand.LeftRingIntermediate);
-            rigRotation("LeftRingDistal", riggedLeftHand.LeftRingDistal);
-            rigRotation("LeftIndexProximal", riggedLeftHand.LeftIndexProximal);
-            rigRotation("LeftIndexIntermediate", riggedLeftHand.LeftIndexIntermediate);
-            rigRotation("LeftIndexDistal", riggedLeftHand.LeftIndexDistal);
-            rigRotation("LeftMiddleProximal", riggedLeftHand.LeftMiddleProximal);
-            rigRotation("LeftMiddleIntermediate", riggedLeftHand.LeftMiddleIntermediate);
-            rigRotation("LeftMiddleDistal", riggedLeftHand.LeftMiddleDistal);
-            rigRotation("LeftThumbProximal", riggedLeftHand.LeftThumbProximal);
-            rigRotation("LeftThumbIntermediate", riggedLeftHand.LeftThumbIntermediate);
-            rigRotation("LeftThumbDistal", riggedLeftHand.LeftThumbDistal);
-            rigRotation("LeftLittleProximal", riggedLeftHand.LeftLittleProximal);
-            rigRotation("LeftLittleIntermediate", riggedLeftHand.LeftLittleIntermediate);
-            rigRotation("LeftLittleDistal", riggedLeftHand.LeftLittleDistal);
-        }
-        if (riggedRightHand && fileType == "vrm") {
-            rigRotation("RightHand", {
-                z: riggedPose?.RightHand?.z ?? 0,
-                y: riggedRightHand.RightWrist.y,
-                x: riggedRightHand.RightWrist.x,
-            });
-            rigRotation("RightRingProximal", riggedRightHand.RightRingProximal);
-            rigRotation("RightRingIntermediate", riggedRightHand.RightRingIntermediate);
-            rigRotation("RightRingDistal", riggedRightHand.RightRingDistal);
-            rigRotation("RightIndexProximal", riggedRightHand.RightIndexProximal);
-            rigRotation("RightIndexIntermediate", riggedRightHand.RightIndexIntermediate);
-            rigRotation("RightIndexDistal", riggedRightHand.RightIndexDistal);
-            rigRotation("RightMiddleProximal", riggedRightHand.RightMiddleProximal);
-            rigRotation("RightMiddleIntermediate", riggedRightHand.RightMiddleIntermediate);
-            rigRotation("RightMiddleDistal", riggedRightHand.RightMiddleDistal);
-            rigRotation("RightThumbProximal", riggedRightHand.RightThumbProximal);
-            rigRotation("RightThumbIntermediate", riggedRightHand.RightThumbIntermediate);
-            rigRotation("RightThumbDistal", riggedRightHand.RightThumbDistal);
-            rigRotation("RightLittleProximal", riggedRightHand.RightLittleProximal);
-            rigRotation("RightLittleIntermediate", riggedRightHand.RightLittleIntermediate);
-            rigRotation("RightLittleDistal", riggedRightHand.RightLittleDistal);
+        if (fileType === "vrm") {
+            applyHandRig("Left", riggedLeftHand, riggedPose, rigRotation);
+            applyHandRig("Right", riggedRightHand, riggedPose, rigRotation);
         }
     };
 

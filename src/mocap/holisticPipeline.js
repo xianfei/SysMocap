@@ -27,6 +27,15 @@ export function createHolisticPipeline({ settings, fileType, onRigged }) {
     const guideCanvas = document.querySelector("canvas.guides");
     let started = false;
 
+    function solveHand(landmarks, side) {
+        const { videoWidth, videoHeight } = videoElement;
+        if (landmarks?.length !== 21 || !videoWidth || !videoHeight) return;
+        // Holistic scales x and depth by image width, and y by height.
+        // Kalidokit computes angles in 3D, so give all axes the same units.
+        const yScale = videoHeight / videoWidth;
+        return Kalidokit.Hand.solve(landmarks.map(({ x, y, z }) => ({ x, y: y * yScale, z })), side);
+    }
+
     // Landmarks -> Kalidokit rigged data (note: MediaPipe's 3D-landmark field is
     // the mangled `results.za`, and the hand landmarks arrive reversed).
     const solve = (results) => {
@@ -50,10 +59,10 @@ export function createHolisticPipeline({ settings, fileType, onRigged }) {
             });
         }
         if (leftHandLandmarks) {
-            riggedLeftHand = Kalidokit.Hand.solve(leftHandLandmarks, "Left");
+            riggedLeftHand = solveHand(leftHandLandmarks, "Left");
         }
         if (rightHandLandmarks && fileType == "vrm") {
-            riggedRightHand = Kalidokit.Hand.solve(rightHandLandmarks, "Right");
+            riggedRightHand = solveHand(rightHandLandmarks, "Right");
         }
         return { riggedPose, riggedLeftHand, riggedRightHand, riggedFace };
     };
